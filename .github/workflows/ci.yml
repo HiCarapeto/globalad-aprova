@@ -4,18 +4,22 @@ name: CI
 # no GitHub Container Registry (ghcr.io):
 #   - pull request:  ghcr.io/<repo>:pr-<número>  (para testar na VPS antes do merge)
 #   - push na main:  ghcr.io/<repo>:latest e :sha-<commit>
+# Depois de publicar a imagem da main, atualiza a VPS (job "deploy").
 
 on:
   pull_request:
   push:
     branches: [main]
+  # Botão "Run workflow" na aba Actions, para refazer o deploy à mão
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Na main, não cancela no meio: um deploy interrompido deixaria a VPS pela metade
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verificar:
@@ -38,7 +42,7 @@ jobs:
     needs: verificar
     runs-on: ubuntu-24.04
     # Pull requests vindos de forks não têm permissão para publicar
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       packages: write
@@ -66,3 +70,37 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy na VPS
+    needs: imagem
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-producao
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Conferir segredos
+        id: segredos
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::warning::Deploy automático não configurado (faltam segredos DEPLOY_*). Veja docs/deploy.md."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Atualizar a VPS
+        if: steps.segredos.outputs.ok == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          # A chave só consegue rodar scripts/deploy.sh (comando forçado na VPS);
+          # o argumento é a tag da imagem deste commit.
+          ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "deploy@${DEPLOY_HOST}" "sha-${GITHUB_SHA::7}"

@@ -15,6 +15,7 @@ Internet ──443──► Caddy da VPS (já instalado, cuida do HTTPS)
 ```
 
 - O app e o banco rodam em Docker (`compose.yaml`). A imagem do app é gerada pelo GitHub Actions e publicada no GitHub Container Registry (`ghcr.io/hicarapeto/globalad-aprova`). A VPS só baixa a imagem pronta, sem compilar nada.
+- Cada merge na `main` é publicado sozinho na VPS (ver [Atualizar](#atualizar)).
 - Ao subir, o app aplica sozinho as migrações pendentes do banco.
 - Imagens e vídeos não passam pela VPS: vão do navegador direto para o Drive (a partir da etapa 4).
 - Na VPS atual, o HTTPS fica com o Caddy que já atende os outros sites. Numa VPS só do Aprova, o compose sobe o próprio Caddy (ver [Mudar de VPS](#mudar-de-vps)).
@@ -149,21 +150,80 @@ Teste uma vez à mão:
 
 ## Atualizar
 
-Depois que um pull request é aprovado e entra na `main`, o GitHub publica a imagem `latest`. Na VPS:
+### Automático (padrão)
+
+Quando um pull request entra na `main`, o GitHub Actions faz tudo sozinho:
+1. verifica o código;
+2. publica a imagem `sha-<commit>` (e `latest`);
+3. entra na VPS como o usuário `deploy` e roda `scripts/deploy.sh`.
+
+O script traz o código da `main`, baixa a imagem daquele commit, reinicia o app e espera o `/api/saude` responder. As migrações do banco rodam sozinhas na subida do app.
+
+Para acompanhar, abra a aba **Actions** do repositório. O job "Deploy na VPS" mostra a saída do script e fica vermelho se o app não responder. Para refazer o deploy sem um commit novo, use **Actions → CI → Run workflow** na `main`.
+
+A configuração é feita uma vez, em [Configurar o deploy automático](#configurar-o-deploy-automático). Sem ela, o job só mostra um aviso e não faz nada.
+
+### À mão
 
 ```bash
-cd /opt/aprova && git pull && docker compose pull && docker compose up -d
+sudo -u deploy /opt/aprova/scripts/deploy.sh
 ```
 
-O `git pull` traz mudanças no `compose.yaml` e nos scripts. A imagem traz o código do app. As migrações do banco rodam sozinhas na subida.
+Sem argumento, o script usa o `APP_TAG` do `.env` (normalmente `latest`).
 
-Para testar um pull request antes do merge, use `APP_TAG=pr-<número>` no `.env` e rode os mesmos comandos (com `git checkout <branch>` no lugar do `git pull`, se o PR mudar o compose). Depois do merge, volte para `APP_TAG=latest`.
+Para testar a imagem de um pull request antes do merge, use `APP_TAG=pr-<número>` no `.env` e rode:
+
+```bash
+cd /opt/aprova && sudo -u deploy docker compose pull app && sudo -u deploy docker compose up -d
+```
+
+Depois do merge, volte para `APP_TAG=latest`.
 
 Para ver os logs:
 
 ```bash
 cd /opt/aprova && docker compose logs -f app
 ```
+
+### Configurar o deploy automático
+
+Feito uma vez, como `root` na VPS. A chave criada aqui só consegue rodar o `scripts/deploy.sh`: o `authorized_keys` força esse comando e bloqueia terminal e túneis.
+
+**1. Usuário `deploy`, dono da pasta do Aprova e com acesso ao Docker:**
+
+```bash
+id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy; usermod -aG docker deploy && chown -R deploy:deploy /opt/aprova && git config --global --add safe.directory /opt/aprova && sudo -u deploy git -C /opt/aprova pull --ff-only
+```
+
+O `git pull` no fim traz o `scripts/deploy.sh` para a VPS.
+
+**2. Chave SSH só para o deploy:**
+
+```bash
+sudo -u deploy ssh-keygen -q -t ed25519 -N '' -C github-actions-aprova -f /home/deploy/chave-github && install -d -m 700 -o deploy -g deploy /home/deploy/.ssh && echo "restrict,command=\"/opt/aprova/scripts/deploy.sh\" $(cat /home/deploy/chave-github.pub)" > /home/deploy/.ssh/authorized_keys && chown deploy:deploy /home/deploy/.ssh/authorized_keys && chmod 600 /home/deploy/.ssh/authorized_keys
+```
+
+**3. Testar a chave** (deve responder "Conexão de deploy ok"):
+
+```bash
+ssh -i /home/deploy/chave-github -o StrictHostKeyChecking=accept-new deploy@localhost teste
+```
+
+**4. Salvar três segredos no GitHub.** No repositório, abra **Settings → Secrets and variables → Actions → New repository secret** e crie:
+
+| Nome | Valor |
+| --- | --- |
+| `DEPLOY_HOST` | `195.35.3.132` |
+| `DEPLOY_KNOWN_HOSTS` | a saída de `ssh-keyscan -t ed25519 195.35.3.132 2>/dev/null` (uma linha) |
+| `DEPLOY_SSH_KEY` | a saída de `cat /home/deploy/chave-github`, inteira, da linha `-----BEGIN` até a `-----END` |
+
+**5. Apagar a chave privada da VPS.** Ela só precisa existir no GitHub.
+
+```bash
+rm /home/deploy/chave-github
+```
+
+**Para desligar o deploy automático:** apague o segredo `DEPLOY_SSH_KEY` no GitHub, ou esvazie o arquivo `/home/deploy/.ssh/authorized_keys` na VPS.
 
 ## Restaurar um backup
 

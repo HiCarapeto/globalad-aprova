@@ -15,7 +15,24 @@ const esquema = z.object({
     }),
   APP_URL: z
     .string({ error: "APP_URL não foi definida" })
-    .url("APP_URL precisa ser uma URL completa, por exemplo https://aprova.carapeto.eu"),
+    .url("APP_URL precisa ser uma URL completa, por exemplo https://aprova.carapeto.eu")
+    .transform((v) => v.replace(/\/+$/, "")),
+  EMAIL_REMETENTE: z
+    .string({ error: "EMAIL_REMETENTE não foi definida" })
+    .min(3, "EMAIL_REMETENTE não foi definida")
+    .refine((v) => /<[^@\s]+@[^>\s]+>$|^[^@\s]+@[^@\s]+$/.test(v.trim()), {
+      message: 'EMAIL_REMETENTE precisa ser um e-mail, por exemplo "Global AD Aprova <aprova@carapeto.eu>"',
+    }),
+  /** Chave do Resend. Sem ela (só fora de produção), os e-mails vão para o log. */
+  RESEND_API_KEY: z.string().trim().optional().transform((v) => v || undefined),
+}).superRefine((v, ctx) => {
+  if (v.NODE_ENV === "production" && !v.RESEND_API_KEY) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["RESEND_API_KEY"],
+      message: "RESEND_API_KEY é obrigatória em produção",
+    });
+  }
 });
 
 export type Env = z.infer<typeof esquema>;

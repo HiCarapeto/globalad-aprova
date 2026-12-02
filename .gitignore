@@ -30,3 +30,6 @@ backups/
 npm-debug.log*
 .vscode/
 .idea/
+
+# Gerado automaticamente pelo next dev
+AGENTS.md

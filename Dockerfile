@@ -43,6 +43,7 @@ COPY prisma /opt/migracao/prisma
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY infra/docker/iniciar.sh /usr/local/bin/iniciar
+COPY --chown=app:app infra/docker/criar-admin.mjs ./criar-admin.mjs
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

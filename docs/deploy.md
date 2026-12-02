@@ -89,6 +89,8 @@ Edite o `.env` (`nano .env`) e preencha:
 | `APP_URL` | `https://aprova.carapeto.eu` |
 | `APP_TAG` | `latest`, ou `pr-<número>` para testar um pull request antes do merge |
 | `POSTGRES_PASSWORD` | a senha gerada acima |
+| `EMAIL_REMETENTE` | `Global AD Aprova <aprova@carapeto.eu>` (o domínio precisa estar verificado no Resend) |
+| `RESEND_API_KEY` | a chave da API do Resend (veja [E-mail](#e-mail-resend)) |
 
 `DATABASE_URL`, `DOMINIO` e `EMAIL_ACME` ficam vazias nesta VPS.
 
@@ -147,6 +149,35 @@ Teste uma vez à mão:
 ```
 
 > Pendente: copiar os dumps para fora da VPS. Os backups semanais da Hostinger ficam no mesmo provedor e não substituem essa cópia. Quando o destino for escolhido, o envio entra no mesmo script.
+
+### 9. Primeiro admin
+
+Sem nenhum usuário, ninguém consegue entrar para convidar os outros. O primeiro admin é criado por um comando, que manda o convite por e-mail:
+
+```bash
+cd /opt/aprova && docker compose exec app node criar-admin.mjs "Seu Nome" seu@email.com
+```
+
+Abra o e-mail, clique em **Criar minha senha** e pronto: os outros usuários são convidados pela tela **Usuários**.
+
+Se o e-mail não chegar, o mesmo comando com `--mostrar-link` imprime o link no terminal. O link é uma credencial até ser usado: não o compartilhe.
+
+## E-mail (Resend)
+
+Convites, redefinições de senha e, mais tarde, os avisos de aprovação saem pelo [Resend](https://resend.com).
+
+- **Domínio:** `carapeto.eu` está verificado no Resend. Os registros DKIM (`resend._domainkey`), SPF (`send` e `rsend`) e DMARC (`_dmarc`) estão no DNS da Hostinger.
+- **Chave:** no Resend, abra **API Keys → Create API Key**, com permissão **Sending access** e domínio `carapeto.eu`. Ela aparece uma vez só. Cole direto no `.env` da VPS (`RESEND_API_KEY=`), nunca em chat ou documento.
+- **Trocar de domínio** (por exemplo, para `globalad.com.br`): verifique o domínio novo no Resend, crie os registros que ele pedir no DNS desse domínio e troque `EMAIL_REMETENTE` no `.env`.
+- **Trocar de serviço:** o envio fica todo em `src/lib/email/enviar.ts`.
+
+Em produção, o app não sobe sem `RESEND_API_KEY`. Em desenvolvimento, sem a chave, os e-mails aparecem no log (`npm run dev`) em vez de serem enviados.
+
+Para conferir os envios, use a aba **Logs** do Resend ou os logs do app:
+
+```bash
+cd /opt/aprova && docker compose logs app | grep '\[email\]'
+```
 
 ## Atualizar
 
@@ -267,14 +298,20 @@ Requer Node.js 22 e Docker.
 cp .env.example .env
 ```
 
-No `.env`, preencha `APP_URL=http://localhost:3000`, `POSTGRES_PASSWORD` e `DATABASE_URL=postgresql://aprova:<senha>@localhost:5432/aprova`.
+No `.env`, preencha `APP_URL=http://localhost:3000`, `POSTGRES_PASSWORD`, `DATABASE_URL=postgresql://aprova:<senha>@localhost:5432/aprova` e `EMAIL_REMETENTE`. Deixe `RESEND_API_KEY` vazia: os e-mails aparecem no terminal do `npm run dev`, com os links de convite.
+
+Para criar o primeiro admin localmente (o link aparece no terminal):
+
+```bash
+export $(grep -E '^(DATABASE_URL|APP_URL)=' .env | xargs) && node infra/docker/criar-admin.mjs "Seu Nome" voce@exemplo.com --mostrar-link
+```
 
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml up -d db
 ```
 
 ```bash
-npm install && npm run dev
+npm install && npx prisma migrate deploy && npm run dev
 ```
 
 Para testar a pilha completa com HTTPS local, preencha `DOMINIO=localhost` e `EMAIL_ACME`, e rode:

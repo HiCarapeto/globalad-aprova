@@ -2,6 +2,8 @@
 
 Versão de 2 de dezembro de 2026. Documento original (editável): https://claude.ai/artifact/MZVjpM5s3uTzphF4RaLtUJ
 
+**Protótipo de referência:** a fonte para o desenvolvimento é o arquivo `docs/referencia/aprova-artefato.html`, uma cópia congelada do protótipo exportada em 2 de dezembro de 2026. A versão viva, que a Neka pode continuar alterando, está em https://claude.ai/artifact/Ee4Sjbg4p2fBpkadAEJ6Hk (só abre para quem tem acesso no claude.ai). Se o protótipo mudar e a mudança precisar entrar no sistema, exporte o HTML de novo e substitua o arquivo.
+
 ## Visão geral
 
 O Global AD Aprova sai do artefato que a Neka criou no Claude e vira um sistema próprio, construído em três fases. A Fase 1 substitui o app atual. A Fase 2 traz o planejamento. A Fase 3 traz automações. A base visual e as simulações por rede do artefato continuam: o que muda é o modelo de dados, o login e onde os arquivos ficam.

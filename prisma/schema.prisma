@@ -10,3 +10,87 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// Etapa 2: usuários, convites/redefinição de senha e sessões
+// ---------------------------------------------------------------------------
+
+enum Papel {
+  admin
+  equipe
+  cliente
+
+  @@map("papel")
+}
+
+enum StatusUsuario {
+  convidado
+  ativo
+  desativado
+
+  @@map("status_usuario")
+}
+
+enum TipoToken {
+  convite
+  redefinicao
+
+  @@map("tipo_token")
+}
+
+model Usuario {
+  id           String        @id @default(uuid()) @db.Uuid
+  nome         String
+  /// Sempre em minúsculas (normalizado no código)
+  email        String        @unique
+  papel        Papel
+  /// Hash argon2id; vazio enquanto a pessoa não aceita o convite
+  hashSenha    String?       @map("hash_senha")
+  status       StatusUsuario @default(convidado)
+  /// Para o "Entrar com Google" (depois da etapa 3)
+  googleId     String?       @unique @map("google_id")
+  criadoEm     DateTime      @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  tokens  Token[]
+  sessoes Sessao[]
+
+  @@map("usuarios")
+}
+
+/// Links de uso único (convite e redefinição de senha).
+/// O token em si só existe no link do e-mail; aqui fica o hash SHA-256.
+model Token {
+  id           String    @id @default(uuid()) @db.Uuid
+  usuarioId    String    @map("usuario_id") @db.Uuid
+  tipo         TipoToken
+  hashToken    String    @unique @map("hash_token")
+  venceEm      DateTime  @map("vence_em") @db.Timestamptz
+  usadoEm      DateTime? @map("usado_em") @db.Timestamptz
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, tipo])
+  @@map("tokens")
+}
+
+/// Sessões de login. O cookie guarda o token; aqui fica o hash SHA-256.
+/// Apagar as linhas encerra as sessões na hora ("sair de todos os dispositivos",
+/// desativar usuário, redefinir senha).
+model Sessao {
+  id           String   @id @default(uuid()) @db.Uuid
+  usuarioId    String   @map("usuario_id") @db.Uuid
+  hashToken    String   @unique @map("hash_token")
+  venceEm      DateTime @map("vence_em") @db.Timestamptz
+  ip           String?
+  agente       String?
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("sessoes")
+}

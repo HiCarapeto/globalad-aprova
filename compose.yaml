@@ -55,8 +55,10 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
-      EMAIL_ACME: ${EMAIL_ACME:?defina EMAIL_ACME no .env}
+      # Obrigatórias com --profile proxy. Ficam opcionais aqui porque o Compose
+      # lê todos os serviços, mesmo os de perfis desligados.
+      DOMINIO: ${DOMINIO:-}
+      EMAIL_ACME: ${EMAIL_ACME:-}
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_dados:/data

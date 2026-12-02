@@ -1,0 +1,14 @@
+# Bloco para o Caddy instalado no sistema da VPS (/etc/caddy/Caddyfile).
+# O app escuta em 127.0.0.1:3010 (APP_PORTA no .env). Ver docs/deploy.md.
+
+aprova.carapeto.eu {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:3010
+}

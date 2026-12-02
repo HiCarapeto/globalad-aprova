@@ -1,0 +1,22 @@
+# Proxy HTTPS do próprio projeto (perfil "proxy" do compose).
+# Usado quando o Aprova está sozinho na VPS. O certificado Let's Encrypt
+# é emitido e renovado sozinho para {$DOMINIO}.
+{
+	email {$EMAIL_ACME}
+}
+
+(cabecalhos) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+{$DOMINIO} {
+	import cabecalhos
+	reverse_proxy app:3000
+}

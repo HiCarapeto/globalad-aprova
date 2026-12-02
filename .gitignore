@@ -1,0 +1,32 @@
+# Dependências e build
+node_modules/
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+src/generated/
+
+# Configuração e segredos: NUNCA no Git
+.env
+.env.*
+!.env.example
+segredos/
+*service-account*.json
+*credenciais*.json
+*credentials*.json
+*.pem
+*.key
+
+# Dumps e backups do banco
+backups/
+*.dump
+*.sql.gz
+*.backup
+
+# Sistema e editores
+.DS_Store
+*.log
+npm-debug.log*
+.vscode/
+.idea/

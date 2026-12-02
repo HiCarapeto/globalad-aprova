@@ -1,0 +1,116 @@
+/* Identidade Global AD, tirada do protótipo (docs/referencia/aprova-artefato.html):
+   escuro como padrão, rosa como destaque, títulos condensados em caixa alta. */
+:root {
+  --bg: #111013;
+  --surface: #1a191d;
+  --surface-2: #242228;
+  --ink: #ffffff;
+  --muted: #a8a3ae;
+  --line: #2e2c33;
+  --accent: #ff93bb;
+  --accent-ink: #111013;
+  --accent-soft: #3a2230;
+  --accent-text: #ff93bb;
+  --ok: #4fd39a;
+  --ok-bg: #103224;
+  --r: 12px;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f7f4f5;
+    --surface: #ffffff;
+    --surface-2: #f0ebed;
+    --ink: #111013;
+    --muted: #6b6570;
+    --line: #e4dde0;
+    --accent-soft: #ffe6ef;
+    --accent-text: #b25a80;
+    --ok: #11774a;
+    --ok-bg: #daf3e6;
+    color-scheme: light;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.inicio {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.inicio-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 32px 28px;
+}
+
+.eyebrow {
+  font-family: var(--f-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin: 0 0 8px;
+}
+
+.inicio h1 {
+  font-family: var(--f-display), Impact, "Arial Narrow", sans-serif;
+  font-weight: 400;
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: 0 0 12px;
+}
+
+.inicio h1 span {
+  color: var(--accent);
+}
+
+.inicio p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.selo::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}

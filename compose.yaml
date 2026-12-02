@@ -1,0 +1,72 @@
+# Global AD Aprova: app + banco (e, opcionalmente, o proxy HTTPS).
+#
+# Na VPS atual, o HTTPS fica com o Caddy já instalado no sistema
+# (bloco em infra/caddy/vps.caddy) e o app escuta só em 127.0.0.1.
+# Numa VPS só para o projeto, ligue o proxy daqui com: --profile proxy
+#
+# Toda configuração vem do .env (ver .env.example).
+
+name: aprova
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - dados:/var/lib/postgresql
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [interna]
+    # Sem "ports": o banco não fica acessível de fora do Docker.
+
+  app:
+    image: ${APP_IMAGEM:-ghcr.io/hicarapeto/globalad-aprova}:${APP_TAG:-latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      APP_URL: ${APP_URL:?defina APP_URL no .env}
+      TZ: ${TZ:-America/Sao_Paulo}
+    ports:
+      # Só na interface local: quem fala com a internet é o proxy.
+      # (O Docker ignora o ufw nas portas publicadas, por isso não use 0.0.0.0.)
+      - "127.0.0.1:${APP_PORTA:-3010}:3000"
+    networks: [interna]
+
+  proxy:
+    profiles: [proxy]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+      EMAIL_ACME: ${EMAIL_ACME:?defina EMAIL_ACME no .env}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+    networks: [interna]
+
+volumes:
+  dados:
+  caddy_dados:
+  caddy_config:
+
+networks:
+  interna:

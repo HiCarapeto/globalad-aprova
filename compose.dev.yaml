@@ -1,0 +1,7 @@
+# Desenvolvimento local. Expõe o banco em localhost:5432 para rodar `npm run dev`
+# fora do Docker. Uso:
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d db
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"

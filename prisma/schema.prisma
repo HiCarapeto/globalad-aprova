@@ -1,0 +1,12 @@
+// Modelo de dados do Global AD Aprova.
+// As tabelas entram nas etapas em que são usadas (ver docs/especificacao.md).
+// Os nomes das tabelas seguem a especificação, em português (via @@map).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

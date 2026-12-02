@@ -191,9 +191,9 @@ Na VPS da Global AD, ou em qualquer VPS só do Aprova:
 
 ## Imagem privada no GHCR
 
-O GitHub cria o pacote da imagem como privado na primeira publicação. Como o código já é público e a imagem não leva segredos (o `.env` fica de fora), o mais simples é torná-la pública: no GitHub, em **Packages → globalad-aprova → Package settings → Change visibility → Public**.
+Hoje o pacote é público (herdou a visibilidade do repositório) e a VPS baixa a imagem sem login. A imagem não leva segredos: o `.env` fica de fora.
 
-Se preferir manter privada, crie um token clássico com a permissão `read:packages` e faça login na VPS uma vez:
+Se o repositório ou o pacote virar privado (por exemplo, na organização da Global AD), crie um token clássico com a permissão `read:packages` e faça login na VPS uma vez:
 
 ```bash
 docker login ghcr.io -u HiCarapeto

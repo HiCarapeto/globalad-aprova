@@ -117,14 +117,107 @@ export async function conferirDrive(): Promise<{ id: string; name: string }> {
   return chamar("GET", `/drives/${encodeURIComponent(env().GOOGLE_DRIVE_ID ?? "")}?fields=id,name`);
 }
 
-/** Cria uma pasta na raiz do Drive compartilhado e devolve o id. */
-export async function criarPasta(nome: string): Promise<string> {
+/** Cria uma pasta (na raiz do Drive compartilhado, ou dentro de outra) e devolve o id. */
+export async function criarPasta(nome: string, paiId?: string): Promise<string> {
   const pasta = await chamar<{ id: string }>("POST", "/files?fields=id", {
     name: nome,
     mimeType: PASTA,
-    parents: [env().GOOGLE_DRIVE_ID],
+    parents: [paiId ?? env().GOOGLE_DRIVE_ID],
   });
   return pasta.id;
+}
+
+/** Nome seguro para a consulta do Drive (aspas e barras escapadas). */
+function literal(texto: string) {
+  return `'${texto.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+}
+
+/** Devolve a subpasta com este nome dentro de paiId, criando se não existir. */
+export async function garantirSubpasta(nome: string, paiId: string): Promise<string> {
+  const q = `name = ${literal(nome)} and ${literal(paiId)} in parents and mimeType = '${PASTA}' and trashed = false`;
+  const busca = await chamar<{ files: { id: string }[] }>(
+    "GET",
+    `/files?fields=files(id)&pageSize=1&includeItemsFromAllDrives=true&corpora=drive&driveId=${encodeURIComponent(
+      env().GOOGLE_DRIVE_ID ?? "",
+    )}&q=${encodeURIComponent(q)}`,
+  );
+  return busca.files[0]?.id ?? (await criarPasta(nome, paiId));
+}
+
+/**
+ * Abre uma sessão de upload retomável no Drive. O navegador envia o arquivo
+ * direto para o endereço devolvido, sem passar pela VPS. O cabeçalho Origin
+ * libera o envio a partir do navegador (CORS).
+ */
+export async function abrirSessaoDeUpload(p: {
+  nome: string;
+  mimeType: string;
+  tamanho: number;
+  paiId: string;
+  origem: string;
+}): Promise<string> {
+  if (!driveConfigurado()) throw new DriveNaoConfigurado();
+  const resposta = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await tokenDeAcesso()}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": p.mimeType,
+        "X-Upload-Content-Length": String(p.tamanho),
+        Origin: p.origem,
+      },
+      body: JSON.stringify({ name: p.nome, parents: [p.paiId] }),
+      signal: AbortSignal.timeout(20_000),
+    },
+  );
+  const endereco = resposta.headers.get("location");
+  if (!resposta.ok || !endereco) {
+    const detalhe = await resposta.text().catch(() => "");
+    console.error(`[drive] sessão de upload: HTTP ${resposta.status} ${detalhe.slice(0, 300)}`);
+    throw new FalhaNoDrive(`O Google Drive não abriu o envio (HTTP ${resposta.status}).`);
+  }
+  return endereco;
+}
+
+export type ArquivoDrive = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size?: string;
+  parents?: string[];
+  trashed?: boolean;
+  thumbnailLink?: string;
+  imageMediaMetadata?: { width?: number; height?: number };
+  videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string };
+};
+
+export function obterArquivo(id: string): Promise<ArquivoDrive> {
+  return chamar(
+    "GET",
+    `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,size,parents,trashed,thumbnailLink,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis)`,
+  );
+}
+
+/**
+ * Busca o conteúdo do arquivo no Drive para repassar ao navegador (sem gravar
+ * na VPS). Repassa o cabeçalho Range, para vídeo poder avançar e voltar.
+ */
+export async function baixarArquivo(id: string, range?: string | null): Promise<Response> {
+  if (!driveConfigurado()) throw new DriveNaoConfigurado();
+  return fetch(`${API}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`, {
+    headers: { Authorization: `Bearer ${await tokenDeAcesso()}`, ...(range ? { Range: range } : {}) },
+  });
+}
+
+/** Miniatura gerada pelo Drive (imagens e vídeos), no tamanho pedido. */
+export async function baixarMiniatura(id: string, tamanho = 480): Promise<Response | null> {
+  const arquivo = await obterArquivo(id);
+  if (!arquivo.thumbnailLink) return null;
+  const url = arquivo.thumbnailLink.replace(/=s\d+$/, `=s${tamanho}`);
+  const resposta = await fetch(url, { headers: { Authorization: `Bearer ${await tokenDeAcesso()}` } });
+  return resposta.ok ? resposta : null;
 }
 
 export async function renomearPasta(id: string, nome: string): Promise<void> {

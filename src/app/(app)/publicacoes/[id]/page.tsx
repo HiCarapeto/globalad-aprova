@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Operacoes } from "@/componentes/acao";
 import { AvatarCliente } from "@/componentes/avatar-cliente";
 import { EnviarArquivos } from "@/componentes/enviar-arquivos";
+import { PainelPrevia, ProvedorPrevia, type PreviaRede } from "@/componentes/simulacoes/previa";
 import { opcoesDePessoas } from "@/lib/clientes";
 import { formatarDataHora, paraCampoLocal } from "@/lib/datas";
 import { obterPublicacaoCompleta, publicacaoEditavel } from "@/lib/publicacoes";
@@ -50,6 +51,45 @@ export default async function EditorPublicacao({
   const variante = p.variantes.find((v) => v.rede === aba);
   const abaAtual = variante ? aba : aba === "pauta" ? "pauta" : "modelo";
   const { responsaveis } = abaAtual === "pauta" ? await opcoesDePessoas() : { responsaveis: [] };
+  // Prévia: cada rede com a herança do Modelo já aplicada (o que está salvo)
+  const url = (m: (typeof p.midias)[number]) => `/api/midias/${m.id}`;
+  const previas: PreviaRede[] = p.variantes.map((v) => {
+    const proprias = p.midias.filter((m) => m.varianteId === v.id && m.uso === "peca");
+    const capa = p.midias.find((m) => m.varianteId === v.id && m.uso === "capa");
+    const usadas = proprias.length ? proprias : p.midias.filter((m) => !m.varianteId && m.uso === "peca");
+    return {
+      herdaLegenda: v.legenda === null,
+      herdaData: !v.dataPublicacao,
+      dataBase: p.dataBase?.toISOString() ?? null,
+      dados: {
+        rede: v.rede,
+        formato: v.formato,
+        titulo: v.titulo ?? "",
+        legenda: v.legenda ?? p.legendaModelo,
+        subtitulo: v.subtitulo ?? "",
+        enqueteOpcoes: v.enqueteOpcoes,
+        enqueteDias: v.enqueteDias,
+        cta: v.cta ?? "",
+        link: v.link ?? "",
+        impulsionar: v.impulsionar,
+        data: (v.dataPublicacao ?? p.dataBase)?.toISOString() ?? null,
+        midias: usadas.map((m) =>
+          m.tipo === "video"
+            ? { tipo: "video" as const, src: url(m), poster: `${capa ? url(capa) : url(m)}?miniatura=1` }
+            : { tipo: "imagem" as const, src: `${url(m)}?miniatura=1` },
+        ),
+        cliente: {
+          nome: p.cliente.nome,
+          arroba: p.cliente.arroba,
+          cor: p.cliente.cor,
+          logoUrl: p.cliente.logoDriveId ? `/api/clientes/${p.cliente.id}/logo?v=${encodeURIComponent(p.cliente.logoDriveId)}` : null,
+          site: p.cliente.site,
+          cidade: p.cliente.cidade,
+        },
+      },
+    };
+  });
+
   const abas = [
     { chave: "pauta", rotulo: "Pauta" },
     { chave: "modelo", rotulo: "Modelo" },
@@ -95,6 +135,7 @@ export default async function EditorPublicacao({
         <IncluirRede id={p.id} disponiveis={disponiveis} />
       </nav>
 
+      <ProvedorPrevia>
       <div className="editor-grade">
         <div className="bloco">
           {abaAtual === "pauta" && (
@@ -166,7 +207,14 @@ export default async function EditorPublicacao({
 
         <aside className="bloco previa" aria-label="Prévia">
           <h2>Prévia</h2>
-          <p className="dica">A simulação de cada rede (como no protótipo) chega na etapa 5.</p>
+          <p className="dica">Como o cliente vai ver. Atualiza enquanto você digita; salve para não perder.</p>
+          <PainelPrevia
+            key={abaAtual}
+            redes={previas}
+            redeInicial={variante?.rede ?? previas[0]?.dados.rede ?? "instagram"}
+            rotulos={ROTULO_REDE}
+            legendaModelo={p.legendaModelo}
+          />
           {p.briefing && (
             <>
               <h3>Briefing</h3>
@@ -181,6 +229,7 @@ export default async function EditorPublicacao({
           )}
         </aside>
       </div>
+      </ProvedorPrevia>
     </>
   );
 }

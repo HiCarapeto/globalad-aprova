@@ -14,8 +14,12 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   ]);
   const itens = [{ href: "/", rotulo: "Início" }];
   if (usuario.papel === "cliente")
-    itens.push({ href: "/aprovar", rotulo: fila.length ? `Para aprovar (${fila.length})` : "Para aprovar" });
+    itens.push(
+      { href: "/aprovar", rotulo: fila.length ? `Para aprovar (${fila.length})` : "Para aprovar" },
+      { href: "/mes", rotulo: "Mês" },
+    );
   if (usuario.papel !== "cliente") itens.push({ href: "/publicacoes", rotulo: "Publicações" });
+  itens.push({ href: "/gaveta", rotulo: "Gaveta" });
   if (usuario.papel === "admin")
     itens.push({ href: "/clientes", rotulo: "Clientes" }, { href: "/usuarios", rotulo: "Usuários" });
 

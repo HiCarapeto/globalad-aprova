@@ -9,17 +9,23 @@ export function BotaoEnviar({
   variante = "primario",
   confirmar,
   pequeno,
+  name,
+  value,
 }: {
   children: React.ReactNode;
   pendente?: string;
   variante?: "primario" | "secundario" | "perigo" | "link";
   confirmar?: string;
   pequeno?: boolean;
+  name?: string;
+  value?: string;
 }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
+      name={name}
+      value={value}
       className={`btn btn-${variante}${pequeno ? " btn-sm" : ""}`}
       disabled={pending}
       onClick={(e) => {

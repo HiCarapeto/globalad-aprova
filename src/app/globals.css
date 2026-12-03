@@ -490,3 +490,162 @@ a {
   color: var(--muted);
   font-weight: 400;
 }
+
+/* ---------------------------------------------------------------- */
+/* Etapa 3: clientes                                                  */
+/* ---------------------------------------------------------------- */
+.titulo-linha {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.voltar {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.voltar a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.grade-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 760px) {
+  .grade-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cor-linha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cor-linha input[type="color"] {
+  width: 48px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 4px;
+  cursor: pointer;
+}
+
+fieldset.campo {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+fieldset.campo legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.opcao input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #111013;
+  flex: none;
+  border: 1px solid var(--line);
+}
+
+.quem a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.quem a:hover {
+  text-decoration: underline;
+}
+
+.grade-clientes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.card-cliente {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px;
+  min-width: 0;
+}
+
+.card-cliente div {
+  min-width: 0;
+}
+
+.card-cliente small {
+  display: block;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+h2.secao {
+  font-size: 16px;
+  margin: 0;
+}
+
+.card-cliente a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.usuario-topo .quem small.clientes-do-usuario {
+  display: block;
+  font-size: 12px;
+}
+
+.acoes > .msg {
+  flex-basis: 100%;
+}

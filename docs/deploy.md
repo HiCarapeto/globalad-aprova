@@ -179,6 +179,45 @@ Para conferir os envios, use a aba **Logs** do Resend ou os logs do app:
 cd /opt/aprova && docker compose logs app | grep '\[email\]'
 ```
 
+## Google Drive
+
+As imagens e os vídeos ficam no Drive compartilhado **Aprova-App** da Global AD, com uma pasta por cliente. O sistema cria a pasta quando o cliente é cadastrado e a renomeia quando o nome do cliente muda.
+
+**Como está configurado** (no Google Cloud da Global AD):
+
+- Projeto `aprova`, com a **Google Drive API** ativada.
+- Conta de serviço `aprova-drive@aprova-516608.iam.gserviceaccount.com`, sem papéis no projeto.
+- Essa conta é membro do Drive compartilhado `Aprova-App` como **Gerente de conteúdo**. Ela só enxerga esse Drive; não há delegação em todo o domínio.
+- Quem é membro do `Aprova-App` vê as pastas de todos os clientes. Para alguém ver só um cliente no Drive, compartilhe com essa pessoa apenas a pasta dele.
+
+**Levar a chave para a VPS.** A chave JSON é a senha da conta de serviço. Ela vai do seu computador direto para a VPS, nunca para o Git, chat ou e-mail.
+
+1. Na VPS, crie a pasta:
+
+   ```bash
+   mkdir -p /opt/aprova/segredos
+   ```
+
+2. No **seu computador**, ajuste o nome do arquivo baixado e envie:
+
+   ```bash
+   scp ~/Downloads/aprova-516608-*.json root@195.35.3.132:/opt/aprova/segredos/google.json
+   ```
+
+   Sem `scp`: na VPS, rode `nano /opt/aprova/segredos/google.json`, cole o conteúdo do arquivo (aberto num editor de texto), salve com Ctrl+O e saia com Ctrl+X. Depois rode `clear`.
+
+3. Na VPS, deixe o arquivo legível só pelo usuário do app (uid 1001 dentro do contêiner) e configure o `.env`:
+
+   ```bash
+   cd /opt/aprova && chown -R 1001:1001 segredos && chmod 700 segredos && chmod 600 segredos/google.json && sed -i '/^GOOGLE_DRIVE_ID=/d;/^GOOGLE_CREDENCIAIS=/d' .env && printf 'GOOGLE_DRIVE_ID=0AKl0-SToxpSGUk9PVA\nGOOGLE_CREDENCIAIS=/run/segredos/google.json\n' >> .env
+   ```
+
+4. Depois do próximo deploy, a tela **Clientes** mostra "Google Drive conectado: as pastas dos clientes ficam em “Aprova-App”". Se aparecer um erro, ele diz o que falta: arquivo não encontrado, chave recusada ou conta de serviço fora do Drive.
+
+**Guarde uma cópia da chave** num cofre de senhas. Ela não entra no backup do banco e é necessária para mudar de VPS. Se a chave vazar, apague-a em **IAM → Contas de serviço → aprova-drive → Chaves** e crie outra.
+
+Sem a configuração do Drive, os clientes são salvos normalmente, e a tela oferece "Criar pasta no Drive" para quando ela existir.
+
 ## Atualizar
 
 ### Automático (padrão)
@@ -268,7 +307,7 @@ Apaga os dados atuais e restaura o dump escolhido. Pede confirmação.
 
 Na VPS da Global AD, ou em qualquer VPS só do Aprova:
 
-1. Instale o Docker (passo 3), clone o repositório e copie o `.env` da VPS antiga.
+1. Instale o Docker (passo 3), clone o repositório e copie o `.env` e a pasta `segredos/` da VPS antiga.
 2. No `.env`, preencha `DOMINIO` (ex.: `aprova.globalad.com.br`) e `EMAIL_ACME` (e-mail para avisos do Let's Encrypt), e ajuste `APP_URL`.
 3. Suba só o banco: `docker compose up -d db`.
 4. Restaure o último dump: `scripts/restaurar.sh <arquivo.dump>`.

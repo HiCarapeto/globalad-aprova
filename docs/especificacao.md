@@ -2,6 +2,11 @@
 
 Versão de 2 de dezembro de 2026. Documento original (editável): https://claude.ai/artifact/MZVjpM5s3uTzphF4RaLtUJ
 
+**Alterações de 3 de dezembro de 2026** (decididas durante as etapas 2 e 3; ainda não estão no documento original):
+
+- Arquivos: um único Drive compartilhado da Global AD (`Aprova-App`), com uma pasta por cliente, em vez de um Drive por cliente. A conta de serviço é membro desse Drive, sem delegação em todo o domínio. Quem precisa ver só um cliente no Drive recebe acesso apenas à pasta dele.
+- Nova tabela `sessoes`, para "sair de todos os dispositivos" e para desativar um usuário encerrar as sessões na hora.
+
 **Protótipo de referência:** a fonte para o desenvolvimento é o arquivo `docs/referencia/aprova-artefato.html`, uma cópia congelada do protótipo exportada em 2 de dezembro de 2026. A versão viva, que a Neka pode continuar alterando, está em https://claude.ai/artifact/Ee4Sjbg4p2fBpkadAEJ6Hk (só abre para quem tem acesso no claude.ai). Se o protótipo mudar e a mudança precisar entrar no sistema, exporte o HTML de novo e substitua o arquivo.
 
 ## Visão geral
@@ -15,7 +20,7 @@ O Global AD Aprova sai do artefato que a Neka criou no Claude e vira um sistema 
 | Aprovação da peça | Uma publicação por vez, sem aprovação em lote. O cliente aprova tudo de uma vez ou rede por rede. |
 | Aprovadores | Aprovador único por cliente. A equipe pode aprovar em nome do cliente, registrando data, meio e prova. |
 | Login | Conta com e-mail e senha. Só admins criam usuários. A senha é definida pela própria pessoa, por link de convite. |
-| Arquivos | Imagens e vídeos num Drive compartilhado da Global AD, um por cliente. |
+| Arquivos | Imagens e vídeos num Drive compartilhado da Global AD (`Aprova-App`), com uma pasta por cliente. |
 | Dados | Banco de dados na VPS: usuários, clientes, publicações, histórico. |
 | Avisos | E-mail para o cliente e para o responsável da equipe. WhatsApp fica para depois. |
 | Publicação nas redes | Fora do escopo por enquanto. O sistema não publica nem se integra ao Metricool. |
@@ -23,7 +28,7 @@ O Global AD Aprova sai do artefato que a Neka criou no Claude e vira um sistema 
 
 ## Arquitetura e infraestrutura
 
-A VPS roda o app e o banco; imagens e vídeos vão do navegador direto para o Drive compartilhado do cliente, sem passar pela VPS. O app só abre a sessão de upload no Drive e guarda o id do arquivo no banco.
+A VPS roda o app e o banco; imagens e vídeos vão do navegador direto para a pasta do cliente no Drive compartilhado, sem passar pela VPS. O app só abre a sessão de upload no Drive e guarda o id do arquivo no banco.
 
 ```mermaid
 flowchart LR
@@ -35,11 +40,11 @@ flowchart LR
         db[("PostgreSQL<br/>usuários, publicações e histórico")]
         proxy --> app --> db
     end
-    drive["Google Drive<br/>um Drive compartilhado por cliente"]
+    drive["Google Drive<br/>Drive compartilhado Aprova-App<br/>uma pasta por cliente"]
     mail["Serviço de e-mail<br/>Resend ou Brevo"]
     nav --> proxy
     nav == "mídias vão direto do navegador para o Drive" ==> drive
-    app -- "cria Drives, abre sessão de upload, lê miniaturas" --> drive
+    app -- "cria pastas, abre sessão de upload, lê miniaturas" --> drive
     app -- "convites e avisos" --> mail
     gh -- deploy --> vps
 ```
@@ -49,7 +54,7 @@ flowchart LR
 | Aplicação | Next.js com TypeScript | Telas e API no mesmo projeto |
 | Banco | PostgreSQL, com Prisma | Relacional, combina com publicação → variantes → versões |
 | Proxy | Caddy | HTTPS automático com Let's Encrypt, quase sem configuração |
-| Arquivos | Google Drive API com conta de serviço e delegação em todo o domínio | Cria os Drives compartilhados e abre o upload resumable |
+| Arquivos | Google Drive API com uma conta de serviço que é membro (Gerente de conteúdo) do Drive compartilhado `Aprova-App` | Cria a pasta de cada cliente e abre o upload resumable, sem precisar de delegação em todo o domínio |
 | E-mail | Resend ou Brevo | Plano gratuito, boa entrega com SPF e DKIM |
 | Hospedagem | VPS pessoal na Hostinger no protótipo, VPS da Global AD depois | Tudo em Docker: migrar = copiar `.env`, restaurar o banco, subir os contêineres |
 | Código e deploy | GitHub; `git pull` + `docker compose up -d`, depois GitHub Actions | Aprovou o PR, publica |
@@ -93,7 +98,8 @@ O centro do modelo é a dupla publicação → variantes: a publicação guarda 
 | `usuarios` | nome, e-mail, papel (admin, equipe, cliente), hash da senha, status (convidado, ativo, desativado), id do Google | E-mail único |
 | `usuarios_clientes` | usuário, cliente | Quais clientes cada pessoa vê |
 | `tokens` | usuário, tipo (convite, redefinição), hash do token, vence em, usado em | O token em si só existe no link do e-mail |
-| `clientes` | nome, @, segmento, cor, logo, site, cidade, redes atendidas, id do Drive compartilhado, aprovador, responsável da equipe | Aprovador = um usuário do tipo cliente |
+| `sessoes` | usuário, hash do token, vence em, IP, navegador | Uma linha por login. Apagar as linhas encerra as sessões na hora ("sair de todos os dispositivos", desativar usuário, redefinir senha) |
+| `clientes` | nome, @, segmento, cor, logo, site, cidade, redes atendidas, id da pasta no Drive, aprovador, responsável da equipe | Aprovador = um usuário do tipo cliente. A pasta fica dentro do Drive compartilhado `Aprova-App` |
 | `publicacoes` | cliente, título, briefing da pauta, categoria, KPI, objetivo, data-base, legenda-modelo, recado ao cliente, nota interna, gaveta (sim/não), status da pauta, responsável | O status geral é calculado a partir das variantes |
 | `variantes` | publicação, rede, formato, título na rede, legenda (vazia = herda o modelo), data de publicação (vazia = herda a data-base), CTA, link, campos do formato (enquete, evento, subtítulo), impulsionamento (sim/não, valor, dias), link da peça no Drive, status, versão atual | Uma por rede dentro da publicação |
 | `midias` | publicação ou variante, id do arquivo no Drive, tipo (imagem, vídeo), uso (peça, capa do vídeo, prova de aprovação), ordem, nome, tamanho, miniatura | Mídia na publicação = mídia-modelo, herdada pelas variantes |
@@ -145,7 +151,7 @@ Em qualquer etapa: stand by, gaveta, reprovar ou cancelar.
 **Aprovar em nome do cliente** (só equipe e admin):
 
 - Obrigatórios: data e hora da aprovação e meio (call, WhatsApp, e-mail, reunião presencial, outro).
-- Opcionais: observação e print ou arquivo como prova, salvo no Drive do cliente.
+- Opcionais: observação e print ou arquivo como prova, salvo na pasta do cliente no Drive.
 - O histórico grava quem registrou e em nome de quem: "Aprovado por Fulana em nome de Cliente X, via WhatsApp, em 02/12 às 15h".
 - O cliente recebe um e-mail avisando da aprovação registrada em nome dele.
 
@@ -158,7 +164,7 @@ A Fase 1 está pronta quando a equipe consegue rodar um mês inteiro de um clien
 - [ ] Projeto em Docker (app, banco, proxy com HTTPS), configuração em `.env`, rodando na VPS
 - [ ] Login com e-mail e senha, convite por link, "Esqueci minha senha"
 - [ ] Tela de usuários (admin): criar, editar papel e clientes, reenviar convite, desativar
-- [ ] Tela de clientes (admin): dados da marca, redes atendidas, aprovador, responsável da equipe; ao criar, o sistema cria o Drive compartilhado do cliente
+- [ ] Tela de clientes (admin): dados da marca, redes atendidas, aprovador, responsável da equipe; ao criar, o sistema cria a pasta do cliente no Drive compartilhado `Aprova-App`
 - [ ] Permissões: cada pessoa só vê os clientes atribuídos a ela
 
 **Pauta e publicação**
@@ -171,7 +177,7 @@ A Fase 1 está pronta quando a equipe consegue rodar um mês inteiro de um clien
 - [ ] Contador de caracteres e de hashtags por rede
 - [ ] Nota interna (só a equipe vê) separada do recado ao cliente
 - [ ] Versões: cada reenvio gera uma versão nova, e o histórico mostra o que foi aprovado em cada uma
-- [ ] Upload de imagens e vídeos direto do navegador para o Drive do cliente
+- [ ] Upload de imagens e vídeos direto do navegador para a pasta do cliente no Drive
 - [ ] Duplicar publicação e lixeira (excluir sem apagar de vez)
 
 **Aprovação**
@@ -229,11 +235,11 @@ Uma etapa por pull request, testada na VPS antes de seguir.
 
 1. Esqueleto: Docker, banco, proxy com HTTPS, deploy na VPS
 2. Login, convite, redefinição de senha e tela de usuários
-3. Clientes e criação automática do Drive compartilhado
+3. Clientes e criação automática da pasta do cliente no Drive compartilhado
 4. Pauta, publicação, variantes e upload para o Drive
 5. Simulações por rede, portadas do artefato (`docs/referencia/aprova-artefato.html`)
 6. Fluxo de aprovação, eventos, aprovação em nome do cliente e e-mails
 7. Calendário, kanban, gaveta, histórico, PDF e resumo por e-mail
 8. Teste com um cliente real durante um mês
 
-**Pendências fora do código:** projeto no Google Cloud da Global AD com conta de serviço e delegação em todo o domínio (necessário a partir da etapa 3); conta no serviço de e-mail com o domínio configurado (necessário a partir da etapa 2).
+**Pendências fora do código:** projeto no Google Cloud da Global AD com uma conta de serviço adicionada como Gerente de conteúdo ao Drive compartilhado `Aprova-App` (necessário a partir da etapa 3); conta no serviço de e-mail com o domínio configurado (necessário a partir da etapa 2).

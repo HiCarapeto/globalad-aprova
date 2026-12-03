@@ -25,6 +25,12 @@ const esquema = z.object({
     }),
   /** Chave do Resend. Sem ela (só fora de produção), os e-mails vão para o log. */
   RESEND_API_KEY: z.string().trim().optional().transform((v) => v || undefined),
+  /** Id do Drive compartilhado da Global AD (Aprova-App), onde fica uma pasta por cliente. */
+  GOOGLE_DRIVE_ID: z.string().trim().optional().transform((v) => v || undefined),
+  /** Caminho do JSON da conta de serviço (dentro do contêiner: /run/segredos/google.json). */
+  GOOGLE_CREDENCIAIS: z.string().trim().optional().transform((v) => v || undefined),
+  /** Só se usar delegação em todo o domínio: e-mail do usuário em nome de quem agir. */
+  GOOGLE_IMPERSONAR: z.string().trim().optional().transform((v) => v || undefined),
 }).superRefine((v, ctx) => {
   if (v.NODE_ENV === "production" && !v.RESEND_API_KEY) {
     ctx.addIssue({

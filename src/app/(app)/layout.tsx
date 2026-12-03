@@ -8,7 +8,8 @@ import { Navegacao } from "./navegacao";
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const usuario = await exigirUsuario();
   const itens = [{ href: "/", rotulo: "Início" }];
-  if (usuario.papel === "admin") itens.push({ href: "/usuarios", rotulo: "Usuários" });
+  if (usuario.papel === "admin")
+    itens.push({ href: "/clientes", rotulo: "Clientes" }, { href: "/usuarios", rotulo: "Usuários" });
 
   return (
     <>

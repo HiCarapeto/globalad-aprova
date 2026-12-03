@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Operacoes } from "@/componentes/acao";
 import { EnviarArquivos } from "@/componentes/enviar-arquivos";
+import { alteracaoDoFormulario, usePrevia } from "@/componentes/simulacoes/previa";
 import { BotaoEnviar, Mensagem, type EstadoForm } from "@/componentes/formulario";
 import type { Formato, Rede } from "@/generated/prisma/enums";
 import { ROTULO_REDE } from "@/lib/regras-clientes";
@@ -85,6 +86,7 @@ export function FormModelo({
 }) {
   const [estado, acao] = useActionState(acaoSalvarModelo, vazio);
   const [legenda, setLegenda] = useState(estado.valores?.legendaModelo ?? legendaModelo);
+  const { mudarModelo } = usePrevia();
   return (
     <form action={acao} className="form">
       <input type="hidden" name="id" value={id} />
@@ -94,7 +96,10 @@ export function FormModelo({
           className="inp area alta"
           name="legendaModelo"
           value={legenda}
-          onChange={(e) => setLegenda(e.target.value)}
+          onChange={(e) => {
+            setLegenda(e.target.value);
+            mudarModelo(e.target.value);
+          }}
           placeholder="Texto-base com hashtags e menções. Cada rede usa este texto, a menos que tenha o próprio."
         />
       </label>
@@ -164,12 +169,15 @@ export function FormVariante({
   const [usarDataBase, setUsarDataBase] = useState(!v.dataPublicacao);
   const [impulsionar, setImpulsionar] = useState(v.impulsionar);
   const textoAtual = usarModelo ? legendaModelo : legenda;
+  const { mudarRede } = usePrevia();
+  // Cada mudança no formulário vai para a prévia ao vivo (antes de salvar)
+  const avisarPrevia = (e: React.FormEvent<HTMLFormElement>) => mudarRede(v.rede, alteracaoDoFormulario(e.currentTarget));
   const subtitulo = rotuloSubtitulo(v.rede, formato);
   const semMidia = FORMATOS_SEM_MIDIA.includes(formato);
 
   return (
     <>
-      <form action={acao} className="form">
+      <form action={acao} className="form" onInput={avisarPrevia} onChange={avisarPrevia}>
         <input type="hidden" name="id" value={v.id} />
         <input type="hidden" name="publicacaoId" value={v.publicacaoId} />
 

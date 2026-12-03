@@ -8,7 +8,7 @@ type Destino = {
   publicacaoId?: string;
   varianteId?: string | null;
   clienteId?: string;
-  uso?: "peca" | "capa";
+  uso?: "peca" | "capa" | "prova";
 };
 
 type Envio = { nome: string; progresso: number; erro?: string; feito?: boolean };
@@ -54,8 +54,8 @@ async function jaRecebido(url: string, tamanho: number): Promise<number | "compl
   });
 }
 
-/** Envia um arquivo direto do navegador para o Drive e registra no Aprova. */
-async function enviar(destino: Destino, arquivo: File, aoProgredir: (p: number) => void) {
+/** Envia um arquivo direto do navegador para o Drive e registra no Aprova. Devolve o id registrado. */
+async function enviar(destino: Destino, arquivo: File, aoProgredir: (p: number) => void): Promise<string> {
   const { url } = await postar<{ url: string }>("/api/uploads", {
     ...destino,
     nome: arquivo.name,
@@ -68,8 +68,14 @@ async function enviar(destino: Destino, arquivo: File, aoProgredir: (p: number) 
       const r = await enviarPedaco(url, arquivo, inicio, (n) => aoProgredir(n / arquivo.size));
       if (r.status === 200 || r.status === 201) {
         const { id } = JSON.parse(r.corpo) as { id: string };
-        await postar("/api/uploads/concluir", { ...destino, nome: arquivo.name, mimeType: arquivo.type, tamanho: arquivo.size, driveId: id });
-        return;
+        const registrado = await postar<{ id: string }>("/api/uploads/concluir", {
+          ...destino,
+          nome: arquivo.name,
+          mimeType: arquivo.type,
+          tamanho: arquivo.size,
+          driveId: id,
+        });
+        return registrado.id;
       }
       if (r.status >= 400 && r.status < 500 && r.status !== 408) throw new Error(`O Drive recusou o envio (HTTP ${r.status}).`);
     } catch (e) {
@@ -89,11 +95,14 @@ export function EnviarArquivos({
   multiplo = true,
   aceita = "image/*,video/*",
   rotulo = "+ Enviar arquivos",
+  aoConcluir,
 }: {
   destino: Destino;
   multiplo?: boolean;
   aceita?: string;
   rotulo?: string;
+  /** Chamado com o id de cada arquivo registrado */
+  aoConcluir?: (id: string) => void;
 }) {
   const router = useRouter();
   const campo = useRef<HTMLInputElement>(null);
@@ -109,8 +118,9 @@ export function EnviarArquivos({
       const atualizar = (mudanca: Partial<Envio>) =>
         setEnvios((atual) => atual.map((e, j) => (j === i ? { ...e, ...mudanca } : e)));
       try {
-        await enviar(destino, lista[i], (p) => atualizar({ progresso: p }));
+        const id = await enviar(destino, lista[i], (p) => atualizar({ progresso: p }));
         atualizar({ progresso: 1, feito: true });
+        aoConcluir?.(id);
       } catch (e) {
         atualizar({ erro: (e as Error).message });
       }

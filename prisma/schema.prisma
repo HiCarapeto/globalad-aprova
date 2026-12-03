@@ -59,6 +59,9 @@ model Usuario {
   responsavelDe          Cliente[]        @relation("responsavel")
   publicacoesResponsavel Publicacao[]     @relation("responsavelPublicacao")
   publicacoesCriadas     Publicacao[]     @relation("criadorPublicacao")
+  eventos                Evento[]
+  notificacoes           Notificacao[]
+  versoesEnviadas        Versao[]
 
   @@map("usuarios")
 }
@@ -252,6 +255,7 @@ model Publicacao {
   criadoPor   Usuario?   @relation("criadorPublicacao", fields: [criadoPorId], references: [id], onDelete: SetNull)
   variantes   Variante[]
   midias      Midia[]
+  eventos     Evento[]
 
   @@index([clienteId, dataBase])
   @@map("publicacoes")
@@ -288,6 +292,8 @@ model Variante {
 
   publicacao Publicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade)
   midias     Midia[]
+  versoes    Versao[]
+  eventos    Evento[]
 
   @@unique([publicacaoId, rede])
   @@map("variantes")
@@ -319,4 +325,90 @@ model Midia {
 
   @@index([publicacaoId, varianteId])
   @@map("midias")
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 6: versões, histórico de aprovação (eventos) e notificações
+// ---------------------------------------------------------------------------
+
+/// O que foi enviado ao cliente em cada envio: cópia da peça com a herança do
+/// Modelo já aplicada. O cliente sempre vê a última versão enviada.
+model Versao {
+  id             String    @id @default(uuid()) @db.Uuid
+  varianteId     String    @map("variante_id") @db.Uuid
+  numero         Int
+  formato        Formato
+  titulo         String?
+  legenda        String
+  subtitulo      String?
+  dataPublicacao DateTime? @map("data_publicacao") @db.Timestamptz
+  cta            String?
+  link           String?
+  enqueteOpcoes  String[]  @map("enquete_opcoes")
+  enqueteDias    Int?      @map("enquete_dias")
+  impulsionar    Boolean   @default(false)
+  impulsoValor   Decimal?  @map("impulso_valor") @db.Decimal(10, 2)
+  impulsoDias    Int?      @map("impulso_dias")
+  linkDrive      String?   @map("link_drive")
+  /// Lista das mídias (id, driveId, tipo, nome) na ordem, e a capa do vídeo
+  midias         Json
+  capa           Json?
+  enviadaPorId   String?   @map("enviada_por_id") @db.Uuid
+  criadoEm       DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  variante   Variante @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+  enviadaPor Usuario? @relation(fields: [enviadaPorId], references: [id], onDelete: SetNull)
+
+  @@unique([varianteId, numero])
+  @@map("versoes")
+}
+
+/// Histórico e trilha de auditoria. Só recebe linhas novas: um gatilho no banco
+/// recusa UPDATE e DELETE.
+model Evento {
+  id              String    @id @default(uuid()) @db.Uuid
+  publicacaoId    String    @map("publicacao_id") @db.Uuid
+  /// Vazio = evento da pauta
+  varianteId      String?   @map("variante_id") @db.Uuid
+  acao            String
+  statusAnterior  String?   @map("status_anterior")
+  statusNovo      String?   @map("status_novo")
+  comentario      String?
+  versao          Int?
+  autorId         String?   @map("autor_id") @db.Uuid
+  papelAutor      Papel     @map("papel_autor")
+  emNomeDoCliente Boolean   @default(false) @map("em_nome_do_cliente")
+  /// Meio da aprovação em nome do cliente (call, WhatsApp, e-mail, reunião, outro)
+  meio            String?
+  /// Data e hora informadas na aprovação em nome do cliente
+  dataInformada   DateTime? @map("data_informada") @db.Timestamptz
+  midiaProvaId    String?   @map("midia_prova_id") @db.Uuid
+  criadoEm        DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm    DateTime  @default(now()) @map("atualizado_em") @db.Timestamptz
+
+  publicacao   Publicacao    @relation(fields: [publicacaoId], references: [id], onDelete: Restrict)
+  variante     Variante?     @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  autor        Usuario?      @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  notificacoes Notificacao[]
+
+  @@index([publicacaoId, criadoEm])
+  @@map("eventos")
+}
+
+/// Uma linha por pessoa avisada de um evento.
+model Notificacao {
+  id             String    @id @default(uuid()) @db.Uuid
+  destinatarioId String    @map("destinatario_id") @db.Uuid
+  eventoId       String    @map("evento_id") @db.Uuid
+  lidaEm         DateTime? @map("lida_em") @db.Timestamptz
+  emailEnviadoEm DateTime? @map("email_enviado_em") @db.Timestamptz
+  criadoEm       DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  destinatario Usuario @relation(fields: [destinatarioId], references: [id], onDelete: Cascade)
+  evento       Evento  @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+
+  @@index([destinatarioId, lidaEm])
+  @@map("notificacoes")
 }

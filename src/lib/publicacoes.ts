@@ -97,9 +97,14 @@ export async function criarPublicacao(usuario: Quem, e: Entrada): Promise<Result
   return { ok: true, id: publicacao.id };
 }
 
+const STATUS_FINAIS = ["publicada", "cancelada", "reprovada"];
+
 export async function salvarPauta(usuario: Quem, id: string, e: Entrada): Promise<Resultado> {
   const atual = await publicacaoEditavel(usuario, id);
   if (!atual) return erro("Publicação não encontrada.");
+  if (atual.statusPauta === "em_aprovacao")
+    return erro("A pauta está com o cliente para aprovação. Espere a resposta para mudar.");
+  if (atual.statusPauta === "reprovada") return erro("Esta pauta foi reprovada. Para recomeçar, duplique a publicação.");
   const pauta = validarPauta(e);
   if (!pauta.ok) return erro(pauta.erro);
   await db().publicacao.update({ where: { id }, data: pauta.dados });
@@ -132,6 +137,7 @@ async function varianteEditavel(usuario: Quem, varianteId: string) {
 export async function salvarVariante(usuario: Quem, varianteId: string, e: Entrada): Promise<Resultado> {
   const v = await varianteEditavel(usuario, varianteId);
   if (!v) return erro("Rede não encontrada.");
+  if (STATUS_FINAIS.includes(v.status)) return erro("Esta peça já foi publicada, cancelada ou reprovada e não pode mais mudar.");
   const dados = validarVariante(v.rede, e);
   if (!dados.ok) return erro(dados.erro);
   await db().variante.update({ where: { id: varianteId }, data: dados.dados });
@@ -262,8 +268,9 @@ export async function garantirPastaDaPublicacao(publicacaoId: string): Promise<s
 // ---------- mídias ----------
 
 async function midiaEditavel(usuario: Quem, midiaId: string) {
-  const m = await db().midia.findFirst({ where: { id: midiaId, excluidoEm: null } });
+  const m = await db().midia.findFirst({ where: { id: midiaId, excluidoEm: null }, include: { variante: true } });
   if (!m || !(await publicacaoEditavel(usuario, m.publicacaoId))) return null;
+  if (m.variante && STATUS_FINAIS.includes(m.variante.status)) return null;
   return m;
 }
 
@@ -293,10 +300,10 @@ export async function removerMidia(usuario: Quem, midiaId: string): Promise<Resu
 
 /** Para mostrar uma mídia: a pessoa precisa ver o cliente da publicação. */
 export async function midiaVisivel(usuario: Quem, midiaId: string) {
+  // Sem filtrar excluidoEm da mídia: versões já enviadas continuam mostrando o que foi aprovado
   return db().midia.findFirst({
     where: {
       id: midiaId,
-      excluidoEm: null,
       publicacao: {
         excluidoEm: null,
         cliente: {

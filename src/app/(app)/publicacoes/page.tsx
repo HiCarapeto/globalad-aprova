@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AvatarCliente } from "@/componentes/avatar-cliente";
 import { clientesVisiveis } from "@/lib/clientes";
 import { chaveDoMes, formatarDataHora, intervaloDoMes, nomeDoMes, somarMeses } from "@/lib/datas";
+import { statusGeral } from "@/lib/fluxo";
 import { listarPublicacoes } from "@/lib/publicacoes";
 import { ROTULO_REDE } from "@/lib/regras-clientes";
 import { rotuloFormato } from "@/lib/redes";
@@ -11,14 +12,6 @@ import { exigirUsuario } from "@/lib/sessao";
 export const metadata: Metadata = { title: "Publicações · Global AD Aprova" };
 export const dynamic = "force-dynamic";
 
-const ROTULO_PAUTA = {
-  rascunho: "Rascunho",
-  em_aprovacao: "Pauta em aprovação",
-  aprovada: "Pauta aprovada",
-  standby: "Em stand by",
-  reprovada: "Reprovada",
-  cancelada: "Cancelada",
-} as const;
 
 export default async function Publicacoes({
   searchParams,
@@ -47,7 +40,15 @@ export default async function Publicacoes({
             {p.cliente.nome} · {p.gaveta ? "Gaveta (sem data)" : formatarDataHora(p.dataBase)}
           </small>
         </div>
-        <span className="pill pill-convidado">{ROTULO_PAUTA[p.statusPauta]}</span>
+        {(() => {
+          const g = statusGeral(p.statusPauta, p.variantes.map((v) => v.status));
+          return (
+            <span className="status-geral">
+              <span className={`pill st-${g.chave}`}>{g.rotulo}</span>
+              {g.resumo && <small className="dica">{g.resumo}</small>}
+            </span>
+          );
+        })()}
       </div>
       <div className="acoes">
         {p.variantes.map((v) => (

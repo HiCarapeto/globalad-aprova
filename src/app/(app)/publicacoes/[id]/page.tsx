@@ -3,10 +3,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Operacoes } from "@/componentes/acao";
 import { AvatarCliente } from "@/componentes/avatar-cliente";
+import { EnviarTudo, PainelDeAcoes } from "@/componentes/decisao";
+import { Historico } from "@/componentes/historico";
 import { EnviarArquivos } from "@/componentes/enviar-arquivos";
 import { PainelPrevia, ProvedorPrevia, type PreviaRede } from "@/componentes/simulacoes/previa";
 import { opcoesDePessoas } from "@/lib/clientes";
 import { formatarDataHora, paraCampoLocal } from "@/lib/datas";
+import { redesProntasParaEnvio, temAlteracoesNaoEnviadas, ultimaVersao } from "@/lib/aprovacao";
+import { historico, marcarLidas } from "@/lib/consultas-aprovacao";
+import {
+  acoesDaPauta,
+  acoesDaVariante,
+  ROTULO_BOTAO,
+  ROTULO_STATUS_PAUTA,
+  ROTULO_STATUS_VARIANTE,
+  statusGeral,
+} from "@/lib/fluxo";
 import { obterPublicacaoCompleta, publicacaoEditavel } from "@/lib/publicacoes";
 import { REDES, ROTULO_REDE } from "@/lib/regras-clientes";
 import { exigirUsuario } from "@/lib/sessao";
@@ -38,6 +50,9 @@ export default async function EditorPublicacao({
   if (!/^[0-9a-f-]{36}$/i.test(id) || !(await publicacaoEditavel(usuario, id))) notFound();
   const p = await obterPublicacaoCompleta(id);
   if (!p) notFound();
+  await marcarLidas(usuario.id, p.id);
+  const geral = statusGeral(p.statusPauta, p.variantes.map((v) => v.status));
+  const eventos = await historico(p.id);
 
   const vista = (m: (typeof p.midias)[number]): MidiaVista => ({
     id: m.id,
@@ -49,7 +64,26 @@ export default async function EditorPublicacao({
   const redes = p.variantes.map((v) => v.rede);
   const disponiveis = REDES.filter((r) => !redes.includes(r));
   const variante = p.variantes.find((v) => v.rede === aba);
-  const abaAtual = variante ? aba : aba === "pauta" ? "pauta" : "modelo";
+  const abaAtual = variante ? aba : ["pauta", "historico"].includes(aba) ? aba : "modelo";
+
+  // Situação da rede aberta: versão enviada, alterações depois do envio e ações possíveis
+  const ultima = variante ? await ultimaVersao(variante.id) : null;
+  const alteracoes = variante && ultima ? await temAlteracoesNaoEnviadas(variante.id) : false;
+  const acoesRede = variante
+    ? acoesDaVariante(variante.status, "equipe", {
+        pautaAprovada: p.statusPauta === "aprovada",
+        alteracoesNaoEnviadas: alteracoes,
+        jaEnviada: Boolean(ultima),
+      })
+    : [];
+  const ultimoPedido = (varianteId: string | null) =>
+    eventos.find(
+      (e) =>
+        e.varianteId === varianteId &&
+        e.papelAutor === "cliente" &&
+        ["ajuste", "reprovar", "ajuste_pauta", "reprovar_pauta"].includes(e.acao) &&
+        e.comentario,
+    );
   const { responsaveis } = abaAtual === "pauta" ? await opcoesDePessoas() : { responsaveis: [] };
   // Prévia: cada rede com a herança do Modelo já aplicada (o que está salvo)
   const url = (m: (typeof p.midias)[number]) => `/api/midias/${m.id}`;
@@ -94,7 +128,15 @@ export default async function EditorPublicacao({
     { chave: "pauta", rotulo: "Pauta" },
     { chave: "modelo", rotulo: "Modelo" },
     ...p.variantes.map((v) => ({ chave: v.rede, rotulo: ROTULO_REDE[v.rede] })),
+    { chave: "historico", rotulo: `Histórico (${eventos.length})` },
   ];
+  const prontas = p.statusPauta === "aprovada" ? await redesProntasParaEnvio(p.id) : [];
+  const rotuloEnviar =
+    p.statusPauta === "rascunho"
+      ? "Enviar pauta para aprovação"
+      : prontas.length
+        ? `Enviar ${prontas.length === 1 ? "1 peça" : `${prontas.length} peças`} para aprovação`
+        : null;
 
   return (
     <>
@@ -109,6 +151,10 @@ export default async function EditorPublicacao({
             {p.cliente.nome} · {p.gaveta ? "Gaveta (sem data)" : formatarDataHora(p.dataBase)}
             {p.responsavel && ` · Responsável: ${p.responsavel.nome}`}
           </p>
+        </div>
+        <div className="status-geral">
+          <span className={`pill st-${geral.chave}`}>{geral.rotulo}</span>
+          {geral.resumo && <small className="dica">{geral.resumo}</small>}
         </div>
         <Operacoes
           acao={acaoOperacaoPublicacao}
@@ -126,6 +172,17 @@ export default async function EditorPublicacao({
         />
       </div>
 
+      {rotuloEnviar && (
+        <div className="barra-envio">
+          <p className="dica">
+            {p.statusPauta === "rascunho"
+              ? "Primeiro o cliente aprova a pauta (a ideia). Depois, as peças de cada rede."
+              : "Envia todas as redes prontas, cada uma como uma nova versão. O cliente recebe um e-mail só."}
+          </p>
+          <EnviarTudo publicacaoId={p.id} rotulo={rotuloEnviar} />
+        </div>
+      )}
+
       <nav className="abas" aria-label="Partes da publicação">
         {abas.map((a) => (
           <Link key={a.chave} href={`/publicacoes/${p.id}?aba=${a.chave}`} aria-current={abaAtual === a.chave ? "page" : undefined}>
@@ -138,6 +195,31 @@ export default async function EditorPublicacao({
       <ProvedorPrevia>
       <div className="editor-grade">
         <div className="bloco">
+          {abaAtual === "pauta" && (
+            <section className="situacao" aria-label="Situação da pauta">
+              <div className="situacao-topo">
+                <span className={`pill st-pauta_${p.statusPauta}`}>{ROTULO_STATUS_PAUTA[p.statusPauta]}</span>
+              </div>
+              {p.statusPauta === "rascunho" && ultimoPedido(null) && (
+                <p className="banner-pedido">
+                  <b>Pedido de ajuste do cliente:</b> {ultimoPedido(null)!.comentario}
+                </p>
+              )}
+              {p.statusPauta === "em_aprovacao" && (
+                <p className="dica">A pauta está com o cliente. Ela não pode ser editada até a resposta.</p>
+              )}
+              <PainelDeAcoes
+                alvo="pauta"
+                publicacaoId={p.id}
+                opcoes={acoesDaPauta(p.statusPauta, "equipe").map((a) => ({
+                  acao: a,
+                  rotulo: a === "enviar_pauta" ? "Enviar pauta para aprovação" : "Aprovar pauta em nome do cliente",
+                  variante: a === "enviar_pauta" ? "primario" : "secundario",
+                }))}
+              />
+            </section>
+          )}
+
           {abaAtual === "pauta" && (
             <FormPauta
               inicial={{
@@ -173,6 +255,39 @@ export default async function EditorPublicacao({
               </section>
             </>
           )}
+
+          {variante && (
+            <section className="situacao" aria-label={`Situação de ${ROTULO_REDE[variante.rede]}`}>
+              <div className="situacao-topo">
+                <span className={`pill st-${variante.status}`}>{ROTULO_STATUS_VARIANTE[variante.status]}</span>
+                {ultima && <span className="dica">Versão {ultima.numero} enviada ao cliente</span>}
+                {alteracoes && <span className="pill st-ajuste_solicitado">Alterações não enviadas</span>}
+              </div>
+              {variante.status === "ajuste_solicitado" && ultimoPedido(variante.id) && (
+                <p className="banner-pedido">
+                  <b>Pedido de ajuste do cliente:</b> {ultimoPedido(variante.id)!.comentario}
+                </p>
+              )}
+              {p.statusPauta !== "aprovada" && (
+                <p className="dica">A peça pode ser produzida já, mas só vai para o cliente depois que a pauta for aprovada.</p>
+              )}
+              {alteracoes && (
+                <p className="dica">O cliente continua vendo a versão {ultima?.numero}. Envie para ele ver as alterações.</p>
+              )}
+              <PainelDeAcoes
+                alvo="rede"
+                publicacaoId={p.id}
+                varianteId={variante.id}
+                opcoes={acoesRede.map((a) => ({
+                  acao: a,
+                  rotulo: a === "enviar" ? `Enviar versão ${(ultima?.numero ?? 0) + 1} para aprovação` : ROTULO_BOTAO[a],
+                  variante: a === "enviar" ? "primario" : a === "cancelar" ? "perigo" : "secundario",
+                }))}
+              />
+            </section>
+          )}
+
+          {abaAtual === "historico" && <Historico eventos={eventos} nomeCliente={p.cliente.nome} />}
 
           {variante && (
             <FormVariante

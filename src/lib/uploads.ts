@@ -14,7 +14,8 @@ export type PedidoUpload = {
   publicacaoId?: string;
   varianteId?: string | null;
   clienteId?: string;
-  uso?: "peca" | "capa";
+  /** prova = print da aprovação em nome do cliente */
+  uso?: "peca" | "capa" | "prova";
   nome: string;
   mimeType: string;
   tamanho: number;
@@ -55,8 +56,10 @@ async function pastaDeDestino(usuario: Quem, p: PedidoUpload): Promise<string> {
 export async function iniciarUpload(usuario: Quem, p: PedidoUpload): Promise<string> {
   const tipo = tipoDe(p.mimeType);
   if (!tipo) throw new UploadRecusado("Envie imagens (JPG, PNG, WebP, GIF, HEIC) ou vídeos (MP4, MOV, WebM).");
-  if ((p.destino === "logo" || p.uso === "capa") && tipo !== "imagem")
-    throw new UploadRecusado(p.destino === "logo" ? "O logo precisa ser uma imagem." : "A capa precisa ser uma imagem.");
+  if ((p.destino === "logo" || p.uso === "capa" || p.uso === "prova") && tipo !== "imagem")
+    throw new UploadRecusado(
+      p.destino === "logo" ? "O logo precisa ser uma imagem." : p.uso === "prova" ? "A prova precisa ser uma imagem (print)." : "A capa precisa ser uma imagem.",
+    );
   const maximo = p.destino === "logo" ? TAMANHO_MAXIMO_LOGO : TAMANHO_MAXIMO;
   if (!Number.isFinite(p.tamanho) || p.tamanho <= 0 || p.tamanho > maximo)
     throw new UploadRecusado(`O arquivo passa do limite de ${p.destino === "logo" ? "5 MB" : "2 GB"}.`);
@@ -93,7 +96,7 @@ export async function concluirUpload(usuario: Quem, p: PedidoUpload & { driveId:
   }
 
   const varianteId = p.varianteId || null;
-  const uso = p.uso === "capa" ? "capa" : "peca";
+  const uso = p.uso === "capa" ? "capa" : p.uso === "prova" ? "prova" : "peca";
   if (uso === "capa") {
     // Uma capa por rede: a nova substitui a anterior
     await db().midia.updateMany({

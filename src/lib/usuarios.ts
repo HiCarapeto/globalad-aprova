@@ -1,4 +1,5 @@
 import type { Papel, TipoToken, Usuario } from "@/generated/prisma/client";
+import { definirClientesDoUsuario, motivoParaNaoTirarAcesso } from "@/lib/clientes";
 import { db } from "@/lib/db";
 import { FalhaNoEnvio, enviarEmail } from "@/lib/email/enviar";
 import { emailDeConvite, emailDeRedefinicao } from "@/lib/email/modelos";
@@ -29,7 +30,10 @@ function adminsAtivos() {
 }
 
 export function listarUsuarios() {
-  return db().usuario.findMany({ orderBy: [{ status: "asc" }, { nome: "asc" }] });
+  return db().usuario.findMany({
+    orderBy: [{ status: "asc" }, { nome: "asc" }],
+    include: { clientes: { where: { cliente: { excluidoEm: null } }, select: { clienteId: true } } },
+  });
 }
 
 async function enviarConvite(usuario: Usuario): Promise<string | undefined> {
@@ -50,7 +54,12 @@ async function enviarConvite(usuario: Usuario): Promise<string | undefined> {
   }
 }
 
-export async function convidarUsuario(dados: { nome: string; email: string; papel: string }): Promise<Resultado> {
+export async function convidarUsuario(dados: {
+  nome: string;
+  email: string;
+  papel: string;
+  clienteIds?: string[];
+}): Promise<Resultado> {
   const nome = dados.nome.trim();
   const email = normalizarEmail(dados.email);
   const papel = dados.papel as Papel;
@@ -61,6 +70,7 @@ export async function convidarUsuario(dados: { nome: string; email: string; pape
   if (await db().usuario.findUnique({ where: { email } })) return erro("Já existe um usuário com este e-mail.");
 
   const usuario = await db().usuario.create({ data: { nome, email, papel, status: "convidado" } });
+  if (dados.clienteIds?.length) await definirClientesDoUsuario(usuario.id, dados.clienteIds);
   const aviso = await enviarConvite(usuario);
   return aviso ? ok(`Usuário criado. ${aviso}`) : ok(`Convite enviado para ${email}.`);
 }
@@ -75,7 +85,7 @@ export async function reenviarConvite(id: string): Promise<Resultado> {
 
 export async function atualizarUsuario(
   id: string,
-  dados: { nome: string; papel: string },
+  dados: { nome: string; papel: string; clienteIds?: string[] },
   autorId: string,
 ): Promise<Resultado> {
   const alvo = await db().usuario.findUnique({ where: { id } });
@@ -87,7 +97,36 @@ export async function atualizarUsuario(
   if (!PAPEIS.includes(papel)) return erro("Escolha o papel.");
   const motivo = motivoParaNaoMudarPapel(alvo, papel, autorId, await adminsAtivos());
   if (motivo) return erro(motivo);
+
+  // Aprovador precisa continuar Cliente; responsável não pode virar Cliente
+  if (papel !== alvo.papel) {
+    const funcao = await db().cliente.findFirst({
+      where: {
+        excluidoEm: null,
+        OR: [
+          ...(papel !== "cliente" ? [{ aprovadorId: id }] : []),
+          ...(papel === "cliente" ? [{ responsavelId: id }] : []),
+        ],
+      },
+      select: { nome: true, aprovadorId: true },
+    });
+    if (funcao) {
+      const qual = funcao.aprovadorId === id ? "aprovador" : "responsável";
+      return erro(`${alvo.nome} é ${qual} de ${funcao.nome}. Troque o ${qual} desse cliente antes de mudar o papel.`);
+    }
+  }
+
+  // Confere tudo antes de salvar qualquer coisa
+  if (dados.clienteIds && papel !== "admin") {
+    const bloqueio = await motivoParaNaoTirarAcesso(alvo, dados.clienteIds);
+    if (bloqueio) return erro(bloqueio);
+  }
+
   await db().usuario.update({ where: { id }, data: { nome, papel } });
+  if (dados.clienteIds) {
+    const r = await definirClientesDoUsuario(id, papel === "admin" ? [] : dados.clienteIds);
+    if (!r.ok) return erro(r.erro);
+  }
   return ok("Usuário atualizado.");
 }
 

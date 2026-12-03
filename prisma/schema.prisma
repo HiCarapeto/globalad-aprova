@@ -52,8 +52,11 @@ model Usuario {
   criadoEm     DateTime      @default(now()) @map("criado_em") @db.Timestamptz
   atualizadoEm DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz
 
-  tokens  Token[]
-  sessoes Sessao[]
+  tokens        Token[]
+  sessoes       Sessao[]
+  clientes      UsuarioCliente[]
+  aprovadorDe   Cliente[]        @relation("aprovador")
+  responsavelDe Cliente[]        @relation("responsavel")
 
   @@map("usuarios")
 }
@@ -93,4 +96,64 @@ model Sessao {
 
   @@index([usuarioId])
   @@map("sessoes")
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 3: clientes e quem vê cada cliente
+// ---------------------------------------------------------------------------
+
+enum Rede {
+  instagram
+  facebook
+  linkedin
+  x
+  tiktok
+  youtube
+
+  @@map("rede")
+}
+
+model Cliente {
+  id            String    @id @default(uuid()) @db.Uuid
+  nome          String
+  /// @ principal da marca, sem o "@"
+  arroba        String?
+  segmento      String?
+  /// Cor da marca em hexadecimal (#RRGGBB)
+  cor           String?
+  /// Id do arquivo do logo no Drive (o upload chega na etapa 4)
+  logoDriveId   String?   @map("logo_drive_id")
+  site          String?
+  cidade        String?
+  redes         Rede[]
+  /// Pasta do cliente dentro do Drive compartilhado da Global AD (Aprova-App)
+  pastaDriveId  String?   @map("pasta_drive_id")
+  aprovadorId   String?   @map("aprovador_id") @db.Uuid
+  responsavelId String?   @map("responsavel_id") @db.Uuid
+  /// Exclusão lógica (lixeira)
+  excluidoEm    DateTime? @map("excluido_em") @db.Timestamptz
+  criadoEm      DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm  DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  aprovador   Usuario?         @relation("aprovador", fields: [aprovadorId], references: [id], onDelete: SetNull)
+  responsavel Usuario?         @relation("responsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  usuarios    UsuarioCliente[]
+
+  @@map("clientes")
+}
+
+/// Quais clientes cada pessoa (equipe ou cliente) vê. Admin vê todos.
+model UsuarioCliente {
+  id           String   @id @default(uuid()) @db.Uuid
+  usuarioId    String   @map("usuario_id") @db.Uuid
+  clienteId    String   @map("cliente_id") @db.Uuid
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, clienteId])
+  @@index([clienteId])
+  @@map("usuarios_clientes")
 }

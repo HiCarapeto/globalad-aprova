@@ -74,3 +74,30 @@ ${botao(p.link, "Criar uma senha nova")}
   );
   return { para: p.para, assunto, html, texto };
 }
+
+/** Aviso do fluxo de aprovação: uma lista de itens e um botão para abrir. */
+export function emailDeAviso(p: {
+  nome: string;
+  para: string;
+  assunto: string;
+  abertura: string;
+  itens: string[];
+  link: string;
+  rotuloBotao: string;
+}): Email {
+  const texto = `Olá, ${primeiroNome(p.nome)}!
+
+${p.abertura}
+
+${p.itens.map((i) => `- ${i}`).join("\n")}
+
+Abrir no Aprova: ${p.link}`;
+  const html = moldura(
+    p.assunto,
+    `<p style="margin:0 0 12px">Olá, ${h(primeiroNome(p.nome))}!</p>
+<p style="margin:0 0 12px">${h(p.abertura)}</p>
+<ul style="margin:0 0 4px;padding-left:20px">${p.itens.map((i) => `<li style="margin:4px 0">${h(i)}</li>`).join("")}</ul>
+${botao(p.link, p.rotuloBotao)}`,
+  );
+  return { para: p.para, assunto: p.assunto, html, texto };
+}

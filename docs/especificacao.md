@@ -2,10 +2,21 @@
 
 Versão de 2 de dezembro de 2026. Documento original (editável): https://claude.ai/artifact/MZVjpM5s3uTzphF4RaLtUJ
 
-**Alterações de 3 de dezembro de 2026** (decididas durante as etapas 2 e 3; ainda não estão no documento original):
+**Alterações de 3 de dezembro de 2026** (decididas durante as etapas 2, 3 e 6; ainda não estão no documento original):
 
 - Arquivos: um único Drive compartilhado da Global AD (`Aprova-App`), com uma pasta por cliente, em vez de um Drive por cliente. A conta de serviço é membro desse Drive, sem delegação em todo o domínio. Quem precisa ver só um cliente no Drive recebe acesso apenas à pasta dele.
 - Nova tabela `sessoes`, para "sair de todos os dispositivos" e para desativar um usuário encerrar as sessões na hora.
+- Fluxo de aprovação (etapa 6):
+  - Pedido de ajuste na pauta: ela volta para Rascunho, e o comentário do cliente aparece em destaque para a equipe.
+  - A equipe pode produzir a peça antes, mas ela só vai para o cliente com a pauta aprovada.
+  - O cliente (aprovador) aprova a publicação inteira ou rede por rede, pede ajuste, reprova, coloca em stand by, retoma, cancela, guarda na gaveta e pede para usar um conteúdo da gaveta.
+  - A equipe envia, aprova em nome do cliente, guarda na gaveta, agenda saindo da gaveta, coloca em stand by, cancela e marca como publicada.
+  - Gaveta: a marcação na pauta continua; a peça de gaveta aprovada vai para o status "Na gaveta".
+  - Cada envio congela uma versão, e o cliente sempre vê a última versão enviada. Edições depois do envio aparecem como "alterações não enviadas" até a equipe enviar a nova versão; uma peça aprovada e reenviada volta para "em aprovação".
+  - Status geral, nesta ordem: em aprovação, em ajuste, em produção, stand by, aprovada (inclui gaveta), publicada. Redes reprovadas ou canceladas não contam, a não ser que todas estejam assim.
+  - Os outros usuários do cliente só leem.
+  - E-mails: ao aprovador quando algo entra em aprovação (um por envio), ao responsável quando o cliente decide, e ao aprovador quando a equipe aprova em nome dele. A notificação no app fica lida quando a pessoa abre a publicação.
+  - A tabela `eventos` é protegida no banco por um gatilho: UPDATE, DELETE e TRUNCATE são recusados.
 
 **Protótipo de referência:** a fonte para o desenvolvimento é o arquivo `docs/referencia/aprova-artefato.html`, uma cópia congelada do protótipo exportada em 2 de dezembro de 2026. A versão viva, que a Neka pode continuar alterando, está em https://claude.ai/artifact/Ee4Sjbg4p2fBpkadAEJ6Hk (só abre para quem tem acesso no claude.ai). Se o protótipo mudar e a mudança precisar entrar no sistema, exporte o HTML de novo e substitua o arquivo.
 

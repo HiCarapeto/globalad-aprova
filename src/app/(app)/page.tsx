@@ -34,7 +34,7 @@ export default async function Inicio() {
           <div className="grade-clientes">
             {clientes.map((c) => (
               <div key={c.id} className="card-cliente">
-                <AvatarCliente nome={c.nome} cor={c.cor} />
+                <AvatarCliente nome={c.nome} cor={c.cor} id={c.id} logo={c.logoDriveId} />
                 <div>
                   <b>{admin ? <Link href={`/clientes/${c.id}`}>{c.nome}</Link> : c.nome}</b>
                   <small>{[c.arroba && `@${c.arroba}`, c.segmento].filter(Boolean).join(" · ") || "\u00a0"}</small>

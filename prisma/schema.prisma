@@ -52,11 +52,13 @@ model Usuario {
   criadoEm     DateTime      @default(now()) @map("criado_em") @db.Timestamptz
   atualizadoEm DateTime      @updatedAt @map("atualizado_em") @db.Timestamptz
 
-  tokens        Token[]
-  sessoes       Sessao[]
-  clientes      UsuarioCliente[]
-  aprovadorDe   Cliente[]        @relation("aprovador")
-  responsavelDe Cliente[]        @relation("responsavel")
+  tokens                 Token[]
+  sessoes                Sessao[]
+  clientes               UsuarioCliente[]
+  aprovadorDe            Cliente[]        @relation("aprovador")
+  responsavelDe          Cliente[]        @relation("responsavel")
+  publicacoesResponsavel Publicacao[]     @relation("responsavelPublicacao")
+  publicacoesCriadas     Publicacao[]     @relation("criadorPublicacao")
 
   @@map("usuarios")
 }
@@ -138,6 +140,7 @@ model Cliente {
   aprovador   Usuario?         @relation("aprovador", fields: [aprovadorId], references: [id], onDelete: SetNull)
   responsavel Usuario?         @relation("responsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
   usuarios    UsuarioCliente[]
+  publicacoes Publicacao[]
 
   @@map("clientes")
 }
@@ -156,4 +159,164 @@ model UsuarioCliente {
   @@unique([usuarioId, clienteId])
   @@index([clienteId])
   @@map("usuarios_clientes")
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 4: pauta/publicação, variantes por rede e mídias (arquivos no Drive)
+// ---------------------------------------------------------------------------
+
+enum StatusPauta {
+  rascunho
+  em_aprovacao
+  aprovada
+  standby
+  reprovada
+  cancelada
+
+  @@map("status_pauta")
+}
+
+enum StatusVariante {
+  em_producao
+  em_aprovacao
+  ajuste_solicitado
+  aprovada
+  publicada
+  standby
+  gaveta
+  reprovada
+  cancelada
+
+  @@map("status_variante")
+}
+
+enum Formato {
+  estatico
+  carrossel
+  video
+  reels
+  story
+  shorts
+  texto
+  artigo
+  multiimagem
+  videovertical
+  enquete
+  evento
+
+  @@map("formato")
+}
+
+enum TipoMidia {
+  imagem
+  video
+
+  @@map("tipo_midia")
+}
+
+enum UsoMidia {
+  peca
+  capa
+  prova
+
+  @@map("uso_midia")
+}
+
+/// A pauta e o texto-base ("Modelo"). As variantes herdam o que deixarem vazio.
+model Publicacao {
+  id            String      @id @default(uuid()) @db.Uuid
+  clienteId     String      @map("cliente_id") @db.Uuid
+  titulo        String
+  briefing      String?
+  categoria     String?
+  kpi           String?
+  objetivo      String?
+  /// Data-base; vazia só em conteúdo de gaveta
+  dataBase      DateTime?   @map("data_base") @db.Timestamptz
+  legendaModelo String      @default("") @map("legenda_modelo")
+  recadoCliente String?     @map("recado_cliente")
+  /// Só a equipe vê
+  notaInterna   String?     @map("nota_interna")
+  gaveta        Boolean     @default(false)
+  statusPauta   StatusPauta @default(rascunho) @map("status_pauta")
+  responsavelId String?     @map("responsavel_id") @db.Uuid
+  criadoPorId   String?     @map("criado_por_id") @db.Uuid
+  /// Pasta da publicação dentro da pasta do cliente no Drive
+  pastaDriveId  String?     @map("pasta_drive_id")
+  excluidoEm    DateTime?   @map("excluido_em") @db.Timestamptz
+  criadoEm      DateTime    @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm  DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  cliente     Cliente    @relation(fields: [clienteId], references: [id])
+  responsavel Usuario?   @relation("responsavelPublicacao", fields: [responsavelId], references: [id], onDelete: SetNull)
+  criadoPor   Usuario?   @relation("criadorPublicacao", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  variantes   Variante[]
+  midias      Midia[]
+
+  @@index([clienteId, dataBase])
+  @@map("publicacoes")
+}
+
+/// Uma por rede dentro da publicação. Campo vazio = herda o Modelo.
+model Variante {
+  id             String         @id @default(uuid()) @db.Uuid
+  publicacaoId   String         @map("publicacao_id") @db.Uuid
+  rede           Rede
+  formato        Formato
+  /// Título na rede (vídeo do YouTube, pergunta da enquete, nome do evento…)
+  titulo         String?
+  /// null = usa a legenda-modelo
+  legenda        String?
+  /// null = usa a data-base
+  dataPublicacao DateTime?      @map("data_publicacao") @db.Timestamptz
+  cta            String?
+  link           String?
+  /// Texto do post do artigo, ou data e formato do evento (LinkedIn)
+  subtitulo      String?
+  enqueteOpcoes  String[]       @map("enquete_opcoes")
+  enqueteDias    Int?           @map("enquete_dias")
+  impulsionar    Boolean        @default(false)
+  impulsoValor   Decimal?       @map("impulso_valor") @db.Decimal(10, 2)
+  impulsoDias    Int?           @map("impulso_dias")
+  /// Link da peça em alta no Drive (opcional, vai no PDF e no resumo)
+  linkDrive      String?        @map("link_drive")
+  status         StatusVariante @default(em_producao)
+  versaoAtual    Int            @default(1) @map("versao_atual")
+  excluidoEm     DateTime?      @map("excluido_em") @db.Timestamptz
+  criadoEm       DateTime       @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm   DateTime       @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  publicacao Publicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade)
+  midias     Midia[]
+
+  @@unique([publicacaoId, rede])
+  @@map("variantes")
+}
+
+/// Arquivo no Drive. Sem variante = mídia-modelo, herdada pelas variantes
+/// que não têm mídia própria.
+model Midia {
+  id           String    @id @default(uuid()) @db.Uuid
+  publicacaoId String    @map("publicacao_id") @db.Uuid
+  varianteId   String?   @map("variante_id") @db.Uuid
+  driveId      String    @map("drive_id")
+  tipo         TipoMidia
+  uso          UsoMidia  @default(peca)
+  ordem        Int       @default(0)
+  nome         String
+  mimeType     String    @map("mime_type")
+  tamanho      BigInt
+  largura      Int?
+  altura       Int?
+  duracaoMs    Int?      @map("duracao_ms")
+  criadoPorId  String?   @map("criado_por_id") @db.Uuid
+  excluidoEm   DateTime? @map("excluido_em") @db.Timestamptz
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  publicacao Publicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade)
+  variante   Variante?  @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+
+  @@index([publicacaoId, varianteId])
+  @@map("midias")
 }

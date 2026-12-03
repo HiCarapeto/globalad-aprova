@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AvatarCliente } from "@/componentes/avatar-cliente";
+import { EnviarArquivos } from "@/componentes/enviar-arquivos";
 import { obterCliente, opcoesDePessoas } from "@/lib/clientes";
 import { linkDaPasta } from "@/lib/google/drive";
 import { exigirUsuario } from "@/lib/sessao";
@@ -32,7 +33,7 @@ export default async function EditarCliente({
         <Link href="/clientes">← Clientes</Link>
       </p>
       <div className="titulo-linha">
-        <AvatarCliente nome={cliente.nome} cor={cliente.cor} />
+        <AvatarCliente nome={cliente.nome} cor={cliente.cor} id={cliente.id} logo={cliente.logoDriveId} />
         <div style={{ flex: 1 }}>
           <h1>{cliente.nome}</h1>
           <p className="sub">
@@ -63,6 +64,19 @@ export default async function EditarCliente({
         responsaveis={responsaveis}
         avisoInicial={aviso}
       />
+      <section className="bloco" aria-labelledby="t-logo">
+        <h2 id="t-logo">Logo</h2>
+        <p className="dica">Imagem até 5 MB, de preferência quadrada. Fica na pasta do cliente no Drive.</p>
+        <div className="acoes" style={{ alignItems: "center", marginTop: 8 }}>
+          <AvatarCliente nome={cliente.nome} cor={cliente.cor} id={cliente.id} logo={cliente.logoDriveId} />
+          <EnviarArquivos
+            destino={{ destino: "logo", clienteId: cliente.id }}
+            multiplo={false}
+            aceita="image/*"
+            rotulo={cliente.logoDriveId ? "Trocar logo" : "+ Enviar logo"}
+          />
+        </div>
+      </section>
       <section className="bloco" aria-label="Outras ações">
         <h2>Outras ações</h2>
         <AcoesCliente id={cliente.id} nome={cliente.nome} semPasta={!cliente.pastaDriveId} />

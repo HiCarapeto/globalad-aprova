@@ -215,3 +215,13 @@ export async function definirClientesDoUsuario(usuarioId: string, clienteIds: st
   ]);
   return ok();
 }
+
+/** Id da pasta do cliente no Drive, criando se ainda não existir. */
+export async function garantirPastaDoCliente(clienteId: string): Promise<string> {
+  const cliente = await db().cliente.findUnique({ where: { id: clienteId } });
+  if (!cliente) throw new FalhaNoDrive("Cliente não encontrado.");
+  if (cliente.pastaDriveId) return cliente.pastaDriveId;
+  const pastaDriveId = await criarPasta(cliente.nome);
+  await db().cliente.update({ where: { id: clienteId }, data: { pastaDriveId } });
+  return pastaDriveId;
+}

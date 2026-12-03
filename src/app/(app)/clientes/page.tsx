@@ -53,7 +53,7 @@ export default async function Clientes() {
           {clientes.map((c) => (
             <div key={c.id} className="usuario">
               <div className="usuario-topo">
-                <AvatarCliente nome={c.nome} cor={c.cor} />
+                <AvatarCliente nome={c.nome} cor={c.cor} id={c.id} logo={c.logoDriveId} />
                 <div className="quem">
                   <b>
                     <Link href={`/clientes/${c.id}`}>{c.nome}</Link>
@@ -93,7 +93,7 @@ export default async function Clientes() {
             {lixeira.map((c) => (
               <div key={c.id} className="usuario">
                 <div className="usuario-topo">
-                  <AvatarCliente nome={c.nome} cor={c.cor} />
+                  <AvatarCliente nome={c.nome} cor={c.cor} id={c.id} logo={c.logoDriveId} />
                   <div className="quem">
                     <b>{c.nome}</b>
                     <small>Excluído em {c.excluidoEm?.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</small>

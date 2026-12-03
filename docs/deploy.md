@@ -218,6 +218,12 @@ As imagens e os vídeos ficam no Drive compartilhado **Aprova-App** da Global AD
 
 Sem a configuração do Drive, os clientes são salvos normalmente, e a tela oferece "Criar pasta no Drive" para quando ela existir.
 
+**Uploads e exibição de mídias:**
+
+- **Upload:** o app abre uma sessão de upload no Drive e o navegador envia o arquivo direto para o Google, até 2 GB por arquivo. Se a conexão cair, o envio retoma de onde parou.
+- **Organização:** os arquivos ficam em `Cliente / AAAA-MM / Título da pauta` (ou `Cliente / Gaveta / …`). O logo fica na pasta do cliente.
+- **Exibição:** para mostrar imagens e vídeos no Aprova, o app busca o arquivo no Drive e repassa ao navegador na hora, sem gravar nada na VPS. Só quem pode ver o cliente consegue abrir.
+
 ## Atualizar
 
 ### Automático (padrão)
